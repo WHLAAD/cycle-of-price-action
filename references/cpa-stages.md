@@ -1,126 +1,130 @@
 # CPA stage reference
 
-Use this reference when classifying a chart. The thresholds are consistency heuristics, not official Oliver Kell rules. Structure and cycle location outweigh any isolated numerical signal.
+Use this reference when classifying a chart. Each stage opens with Oliver Kell's own definition from his official site, followed by how this skill turns it into observable evidence. Kell trades with discretion and publishes no numeric thresholds in his free material; every number below is a skill heuristic (see [kell-sources.md](kell-sources.md)). Structure and cycle location outweigh any single number.
+
+## Read the market cycle first
+
+Kell starts top-down: weekly chart, then the index, then the stock's daily chart. Classify the benchmark index (QQQ for growth, SPY for broad) with the same six stages before judging any stock. Use `benchmark_context` from the calculator.
+
+- **CORRECTION**: the index closes below its daily EMA20. Kell does not trade, or reduces size, during index corrections below the 20 EMA. In a poor environment he trades only one or two stocks with capped exposure.
+- **RECOVERING**: the index has made its first close back above EMA10 and EMA20 (an index Wedge Pop) after a decline, but the daily up cycle is not complete. Kell treats a confirmed index Wedge Pop as "an up cycle until further notice", so this is constructive but early.
+- **UP CYCLE**: the index is above EMA20 with EMA10 above EMA20 and a rising SMA50 (`daily_up_cycle`). This is Kell's stated daily up-cycle marker.
+
+State the environment in every report. It changes how aggressive the action can be, not the stock's own stage.
 
 ## Shared evidence
 
-Short-term bullish evidence includes price above EMA10, EMA10 above EMA20, and both averages rising. Intermediate confirmation includes price above a rising SMA50 and constructive pullbacks. Long-term confirmation includes price above SMA200 and SMA50 above SMA200.
-
-Volume is constructive when it expands on reversals or breakouts and contracts on pullbacks. Repeated heavy-volume declines, weak-volume breakouts, high-volume failures, and climax volume after mature runs are warnings.
-
-Relative strength means performance versus the selected benchmark. Compare 20-session and 63-session returns and inspect whether relative strength improves while price bases or weakens before a breakdown.
+- **Respected moving average.** Kell says a stock "will usually let you know which moving average is of importance". Check recent pullbacks in `recent_daily_bars` and name the EMA (10 or 20) the stock has held. Use it for support entries and trailing exits.
+- **Short-term trend.** Price above EMA10 and EMA20, EMA10 above EMA20, both rising.
+- **Context.** Price relative to SMA50, SMA200 and the weekly EMA10 (`weekly_trend`). Price under declining longer averages means overhead supply.
+- **Volume is confirmation, not a gate.** Expanding volume on pops and breakouts, and quiet volume while a stock rests, add confidence. Weak volume lowers confidence and grade; by itself it does not cancel a valid trigger. Heuristic reference: RelVol of 1.3 or more is strong confirmation.
+- **Conviction.** A decisive close sits in the upper part of the day's range (`close_location`, 0 = low, 1 = high). A close near the low on a trigger day makes the trigger provisional.
+- **Leadership.** Compare `relative_strength` 20d and 63d, and `since_benchmark_low_63d`: did the stock advance with the latest index up-leg? Kell will not buy a flag in a stock that did not advance during the previous index move higher. This is benchmark-relative performance, not RSI.
 
 ## 1. Reversal Extension
 
-Interpretation: a prior decline is stretched and price is attempting a reversal.
+Kell: "The bottom-fishing phase. Where capitulation gives way to fresh accumulation and the cycle begins again."
 
-Supporting evidence:
+Evidence:
 
 - A clear preceding decline.
-- Price materially below declining or recently declining EMA10/EMA20.
-- Negative extension, often near `Ext10 <= -1.5` or `Ext20 <= -2.0`.
-- A meaningful prior low, weekly level, gap area, or washout support.
-- A reversal candle, undercut-and-reclaim, strong close, or sharp rejection.
-- Volume expansion, ideally near `RelVol >= 1.3`, or other evidence of selling exhaustion.
+- Price stretched far below falling EMA10/EMA20 (heuristic: `Ext10 <= -1.5` or `Ext20 <= -2.0` ATR).
+- Capitulation: a wide range, heavy volume, a hammer or reversal bar, or an undercut of a prior low or support that closes back above it.
+- A strong close off the low.
 
-Potential trigger: a break above the reversal bar or nearby pivot.
+Action: **WATCH / WAIT FOR TRIGGER**. Kell confirms a Reversal Extension with the Wedge Pop that follows it. A daily Reversal Extension on its own is not a BUYABLE NOW setup in this skill; the next buy point is the Wedge Pop.
 
-Invalidation: decisive loss of the reversal low or setup support.
+Invalidation: a decisive close below the reversal low.
 
-Do not label a falling stock Reversal Extension solely because it is oversold. Without reversal evidence, it remains weak.
+Do not call a falling stock a Reversal Extension only because it is oversold. Without capitulation and a reversal bar it is still a downtrend.
 
 ## 2. Wedge Pop
 
-Interpretation: after a reversal or early advance, price compresses and breaks upward as a new trend organizes.
+Kell: "The breakout phase — when price launches out of consolidation with conviction. The highest-probability long entry."
 
-Supporting evidence:
+Definition used here: after a decline or a Reversal Extension, price tightens into a wedge (narrowing ranges around or under flattening EMAs), then makes its **first decisive daily close back above both EMA10 and EMA20**.
 
-- A recent reversal or trend transition.
-- Roughly 3-10 or more bars of tightening action, constructive higher lows, or a small wedge.
-- Range or volume contraction.
-- EMA10 flattening or turning higher.
-- Price reclaiming and holding EMA10/EMA20.
-- A break above the compression high with constructive volume.
+Evidence:
 
-Potential trigger: a break above the wedge high.
+- `ema_events.latest_close_back_above_ema10_and_ema20` is recent, with many closes below EMA20 in the 20 bars before it. That makes it the first reclaim, not a whipsaw around the averages.
+- A few bars of tightening before the pop.
+- The pop closes in the upper part of its range; range or volume expansion strengthens it.
+- Leadership versus the index is improving.
+- Little overhead supply nearby.
 
-Invalidation: failure back through the wedge followed by loss of the setup low or EMA structure.
+Trigger: the daily close back above both EMAs. If the pop closes weakly, or falls back below EMA20 within a session or two, call it provisional or failed.
 
-Prefer early-cycle Wedge Pops with limited overhead supply.
+Stop reference: the pop day's low or the low of the tightening.
+
+Action: **BUYABLE NOW** on the pop close or the next session, when the entry rule in [reporting-and-risk.md](reporting-and-risk.md) is met. If price has already run away from the pop, use **WATCH** for the first EMA Crossback.
 
 ## 3. EMA Crossback
 
-Interpretation: a confirmed uptrend pulls back toward rising EMA10/EMA20 and resumes. This is a high-priority CPA setup.
+Kell: "Pullbacks to key moving averages. Where strong stocks pause before the next leg up."
 
-Supporting evidence:
+Definition used here: after a Wedge Pop or an established advance, the first or an early pullback into the EMA the stock respects (10 or 20). The pullback holds that EMA (no decisive close below it), then a support or resumption bar appears.
 
-- A meaningful prior thrust.
-- Rising or improving EMA10 and EMA20, preferably `EMA10 > EMA20`.
-- A first or early pullback toward EMA10/EMA20.
-- Price within roughly 0.5 ATR of an EMA, or a brief undercut and reclaim.
-- Contracting pullback volume when available.
-- A bullish reversal or resumption bar.
-- Constructive relative strength.
+Evidence:
 
-Penalties include repeated deep EMA20 tests, flat or falling EMA20, heavy-volume closes below EMA20, or obvious distribution.
+- EMA10 above EMA20, or crossing up. Kell's daily up-cycle marker (`daily_up_cycle`) strengthens it.
+- EMA20 rising or flattening.
+- The pullback comes on lighter volume.
+- Price is within about 0.5 ATR of the EMA (heuristic), or briefly undercuts it and closes back above.
+- A support bar that closes in the upper part of its range.
 
-Potential trigger: a break above the rebound bar or nearby pivot.
+Trigger: the support bar at the EMA, or a break above its high.
 
-Invalidation: the setup low or a decisive loss of the EMA/support structure.
+Stop reference: just below the low made at the EMA. Kell buys support against the 10 or 20 EMA "and will use that low as my stop".
 
-## 4. Base & Break
+Penalties: repeated deep tests, heavy-volume closes below EMA20, a falling EMA20, or a pullback that slices through to SMA50.
 
-Interpretation: an established or emerging uptrend forms a base and breaks resistance.
+## 4. Base 'n Break
 
-Supporting evidence:
+Kell: "Constructive consolidation followed by continuation. How to identify trend continuation vs. failure."
 
-- An objective pivot or resistance level.
-- A base usually lasting at least 10 trading days; shorter flags require exceptional momentum.
-- Constructive consolidation, tightening ranges, higher lows, or volatility contraction.
-- Supportive EMA20 and preferably SMA50.
-- A breakout above the pivot.
-- Breakout volume ideally near `RelVol >= 1.3`.
-- Strong or improving benchmark-relative performance.
+Definition used here: an advancing stock rests in a constructive range, then closes above the range pivot.
 
-Penalties include repeated failed breakouts, wide or loose action, heavy overhead supply, extreme EMA extension, and weak relative strength.
+Evidence:
 
-Potential trigger: a break and hold above the base pivot.
+- An objective pivot.
+- Quiet consolidation: tightening ranges, lighter volume (stocks that "consolidate/rest on low volume"), and support from the respected EMA and preferably SMA50.
+- A breakout close above the pivot with expanding range or volume (heuristic: RelVol of 1.3 or more is strong).
+- Leadership versus the index.
 
-Invalidation: a failed breakout back into the base or loss of structurally relevant support.
+Base length: Kell publishes no minimum. Multi-week bases are generally more reliable. Accept a short flag only in a stock that led the latest index advance.
+
+Failure: a close back inside the base within one or two sessions makes the breakout failed or provisional.
+
+Stop reference: the breakout pivot or the breakout day's low. Kell uses "the breakout pivot or day's low as my stop".
 
 Distinguish an early base from a late-stage base after a mature run.
 
 ## 5. Exhaustion Extension
 
-Interpretation: a mature uptrend has become abnormally stretched and may be climactic.
+Kell: "The climactic top. Identifying when a trend has gone too far, too fast — and acting on it."
 
-Supporting evidence:
+Evidence:
 
-- A mature prior advance followed by sharp acceleration.
-- Extension often near `Ext10 >= +2.0` or `Ext20 >= +3.0`.
-- Consecutive wide-range advances or late gaps.
-- Very high relative volume, vertical action, or euphoria.
-- A reversal wick or failed continuation.
+- A mature advance followed by acceleration: consecutive wide-range up days, gaps, climactic volume.
+- Price stretched far above EMA10 (heuristic: `Ext10 >= +2.0` or `Ext20 >= +3.0` ATR).
+- A weekly close far above the weekly EMA10 (`weekly_trend`) makes it stronger.
 
-Extension does not prove a top. Treat this primarily as an avoid-chasing and risk-management condition, not an automatic short signal. For existing longs, consider structure-based trimming or tighter trailing risk. For new entries, usually wait.
+Action: **TRIM / EXTENDED** for holders. Kell sells "into extensions from the Daily 10EMA" in pieces and uses no fixed targets. No new buys. Not an automatic short.
 
 ## 6. Wedge Drop
 
-Interpretation: a prior uptrend is losing control and breaks short-term trend support.
+Kell: "The downtrend signal. When breakouts roll over and a new downtrend begins. How to exit before the damage."
 
-Supporting evidence:
+Definition used here: after an advance, often after an Exhaustion Extension or a failed breakout, the first decisive close below the EMA the stock respects, and especially below both EMA10 and EMA20.
 
-- A mature or damaged prior uptrend.
-- Lower highs, a topping wedge, a failed breakout, or distribution.
-- Loss of EMA10 followed by EMA20.
-- EMA10 rolling over.
-- A failed reclaim of the EMA zone.
-- Distribution volume and weakening relative strength.
+Evidence:
 
-A stronger version breaks EMA20 or important support, bounces weakly, rejects at EMA10/EMA20, and resumes lower.
+- `ema_events.latest_close_below_ema10_and_ema20` is recent, after many closes above EMA20.
+- A close near the day's low, above-average volume, lower highs, EMA10 rolling over, weakening leadership.
+- The stronger version breaks EMA20, bounces weakly, is rejected at the EMAs and resumes lower.
 
-For existing longs, treat this as defensive or exit risk. Do not recommend a short unless the user explicitly requests bearish trading analysis.
+Action: **DEFENSIVE / EXIT RISK** for longs. Kell uses "the 10/20EMA as a trailing stop" and exits when "the reason for buying is no longer present". Do not recommend a short unless the user explicitly asks for bearish analysis.
 
 ## Transitional charts
 
-When evidence spans stages, name one primary stage and one secondary or developing stage. Common transitions include Reversal Extension to Wedge Pop, EMA Crossback to Base & Break, and Exhaustion Extension to Wedge Drop. Reduce confidence when the transition lacks a confirmed trigger.
+When evidence spans stages, name one primary stage and one secondary or developing stage. Common transitions: Reversal Extension to Wedge Pop, Wedge Pop to EMA Crossback, EMA Crossback to Base 'n Break, Exhaustion Extension to Wedge Drop. Reduce confidence when the transition lacks a confirmed trigger.

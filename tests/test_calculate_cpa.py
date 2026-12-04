@@ -106,6 +106,61 @@ class CalculateCpaTests(unittest.TestCase):
             self.assertAlmostEqual(bars[-1].close, 59.5)
             self.assertAlmostEqual(bars[-1].high, 60.5)
 
+    def test_kell_alignment_fields_on_uptrend(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            symbol_path = root / "symbol.csv"
+            benchmark_path = root / "benchmark.csv"
+            write_series(symbol_path, [100.0 + index * 0.55 for index in range(260)])
+            write_series(benchmark_path, [300.0 + index * 0.20 for index in range(260)])
+            report = calculate_cpa.build_report(
+                "TEST",
+                calculate_cpa.load_bars(symbol_path),
+                "QQQ",
+                calculate_cpa.load_bars(benchmark_path),
+            )
+
+            self.assertEqual(report["schema_version"], "1.1")
+            self.assertTrue(report["trend"]["ema10_above_ema20"])
+            self.assertTrue(report["trend"]["daily_up_cycle"])
+            self.assertTrue(report["benchmark_context"]["close_above_ema20"])
+            self.assertTrue(report["benchmark_context"]["daily_up_cycle"])
+            self.assertTrue(report["ema_events"]["currently_above_ema10_and_ema20"])
+            self.assertGreater(report["weekly_trend"]["close_vs_weekly_ema10_pct"], 0)
+            since_low = report["relative_strength"]["since_benchmark_low_63d"]
+            self.assertGreater(since_low["bars_since_benchmark_low"], 0)
+            self.assertGreater(since_low["excess_return_percentage_points"], 0)
+            location = report["volatility_and_volume"]["close_location"]
+            self.assertGreaterEqual(location, 0)
+            self.assertLessEqual(location, 1)
+
+    def test_ema_events_find_first_reclaim_and_breakdown(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            symbol_path = root / "symbol.csv"
+            benchmark_path = root / "benchmark.csv"
+            rally = [100.0 + index for index in range(40)]
+            decline = [rally[-1] - (index + 1) * 2.0 for index in range(25)]
+            recovery = [decline[-1] + (index + 1) * 3.0 for index in range(8)]
+            write_series(symbol_path, rally + decline + recovery)
+            write_series(benchmark_path, [300.0 + index * 0.1 for index in range(73)])
+            report = calculate_cpa.build_report(
+                "TEST",
+                calculate_cpa.load_bars(symbol_path),
+                "QQQ",
+                calculate_cpa.load_bars(benchmark_path),
+            )
+
+            events = report["ema_events"]
+            reclaim = events["latest_close_back_above_ema10_and_ema20"]
+            breakdown = events["latest_close_below_ema10_and_ema20"]
+            self.assertIsNotNone(reclaim)
+            self.assertIsNotNone(breakdown)
+            self.assertGreater(reclaim["date"], breakdown["date"])
+            self.assertGreaterEqual(reclaim["closes_below_ema20_in_prior_20_bars"], 15)
+            self.assertGreaterEqual(breakdown["closes_above_ema20_in_prior_20_bars"], 15)
+            self.assertTrue(events["currently_above_ema10_and_ema20"])
+
     def test_missing_required_column_fails_clearly(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "bad.csv"

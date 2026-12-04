@@ -4,13 +4,14 @@ Use this reference for full single-ticker reports, trade plans, grades, intraday
 
 ## Setup quality grade
 
-This is an internal rubric, not an official Oliver Kell grade.
+This is an internal rubric, not an official Oliver Kell grade. Its weights follow what Kell stresses: structure and the EMAs first, leadership and the index environment next, volume as confirmation.
 
 - Price structure and stage clarity: 0-25.
-- EMA alignment and trend quality: 0-20.
-- Volume confirmation: 0-15.
-- Benchmark-relative strength: 0-15.
-- Cycle location and overhead supply: 0-15.
+- EMA behavior (respected EMA held, EMA10 vs EMA20, slopes): 0-20.
+- Leadership versus the benchmark (20d, 63d, since the index low): 0-15.
+- Market environment (index UP CYCLE / RECOVERING / CORRECTION): 0-10.
+- Volume confirmation: 0-10.
+- Cycle location and overhead supply: 0-10.
 - Risk definition and entry efficiency: 0-10.
 
 Map totals to grades:
@@ -39,6 +40,27 @@ Keep trigger, invalidation, and stop conceptually distinct:
 
 Do not personalize position size without the user's portfolio constraints. Do not imply that chart stops protect against earnings gaps.
 
+### Entry efficiency
+
+Kell says nearly all his losers came from buying "too extended from the moving averages", and that in one case "3-4% above the moving averages ... was too much". The skill turns this into a heuristic: a fresh entry is efficient when price is within about 0.5 ATR of the trigger pivot or the respected EMA, and `Ext10 <= +1.0` ATR. Further away, use WATCH for the next Crossback or tight area instead of BUYABLE NOW. Mention the percentage distance from EMA10 and EMA20 as well, because that is how Kell phrases it.
+
+### Stops by setup (Kell's practice)
+
+- Wedge Pop: the pop day's low or the low of the tightening.
+- EMA Crossback: the low made at the respected EMA.
+- Base 'n Break: the breakout pivot or the breakout day's low.
+
+### Building and exiting a position (Kell's practice)
+
+- Buy in pieces. After a follow-through day, add and raise the stop to that day's low.
+- Trail with the respected 10 or 20 EMA. A decisive close below it is the exit signal.
+- Sell into extensions from the daily 10 EMA in pieces (see Exhaustion Extension). Kell uses no fixed targets; report R multiples and resistance only as reference, never as a target.
+- Exit when the reason for buying is gone: a failed pop, a close back inside the base, or a Wedge Drop.
+
+### Market environment and exposure
+
+When the index is in CORRECTION (below its daily EMA20), mark at most one or two names BUYABLE NOW in a screen, and say that Kell reduces size and caps exposure in this environment. In RECOVERING, note that the index cycle is early. Do not convert this into a personal position size.
+
 ## Single-ticker report
 
 Use this shape when the user wants a full analysis:
@@ -54,6 +76,8 @@ Use this shape when the user wants a full analysis:
 **Confidence:** <High / Medium / Low>
 **CPA setup grade:** <A+ ... F>
 **CPA action state:** <one allowed state>
+**Market environment:** <benchmark: UP CYCLE / RECOVERING / CORRECTION, with evidence>
+**Respected EMA:** <EMA10 / EMA20 / none yet>
 
 ### Why this stage
 <3-6 concrete observations tied to actual data>
@@ -70,6 +94,9 @@ Use this shape when the user wants a full analysis:
 | Relative volume | ... | ... |
 | 20d RS vs benchmark | ... | ... |
 | 63d RS vs benchmark | ... | ... |
+| RS since benchmark low | ... | ... |
+| Weekly close vs weekly EMA10 | ... | ... |
+| Close location in day's range | ... | ... |
 
 ### Key levels
 - Trigger / pivot: ...
@@ -80,7 +107,10 @@ Use this shape when the user wants a full analysis:
 - Nearest resistance: ...
 
 ### Risk / reward
-<entry, stop, risk/share, risk %, R levels, and intervening resistance>
+<entry, stop, risk/share, risk %, R levels as reference, and intervening resistance>
+
+### Exit plan
+<trailing EMA, sell-into-extension condition, and what removes the reason for buying>
 
 ### Bull case vs failure case
 <2-4 observable conditions for each>
@@ -96,12 +126,12 @@ If an objective level does not exist, say so. End with the required financial-an
 
 ## Multi-ticker screen
 
-Use the same timestamp and benchmark convention when possible.
+Use the same timestamp and benchmark convention when possible. Open the screen with one line on the market environment for each benchmark used (UP CYCLE / RECOVERING / CORRECTION and the evidence).
 
 | Rank | Ticker | CPA stage | Grade | Action state | Trigger | Invalidation | RS | Key reason |
 |---:|---|---|---|---|---:|---:|---|---|
 
-Rank by stage clarity, early and efficient location, relative strength, volume confirmation, and clearly defined risk. Do not rank a ticker higher merely because it has risen more. Add brief notes for the strongest setups and any Exhaustion Extension or Wedge Drop names.
+Rank by stage clarity, early and efficient location, leadership versus the benchmark, clearly defined risk, and volume confirmation. Do not rank a ticker higher merely because it has risen more. Add brief notes for the strongest setups and any Exhaustion Extension or Wedge Drop names.
 
 ## Intraday and extended-hours handling
 
@@ -127,5 +157,7 @@ When a major catalyst gap exists, identify the catalyst, state whether the gap i
 - Incomplete candle: keep all current-day signals provisional.
 - False breakout: if price trades above a pivot but closes back inside, call it provisional or failed.
 - Late-stage chase: after a mature and extended run, prefer wait or trim over a fresh ideal-entry label.
-- Falling knife: oversold conditions alone do not establish Reversal Extension.
+- Falling knife: oversold conditions alone do not establish Reversal Extension, and a Reversal Extension alone is not a buy.
+- Laggard flag: a flag or base in a stock that did not advance with the latest index up-leg is not a Base 'n Break buy.
+- Heuristic as rule: never present an ATR, volume, or base-length number as Kell's rule (see [kell-sources.md](kell-sources.md)).
 - Relative strength: calculate performance versus the benchmark; absolute price appreciation is insufficient.

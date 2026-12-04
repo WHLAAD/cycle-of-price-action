@@ -247,7 +247,7 @@ def recent_gaps(bars: list[Bar], lookback: int = 63, minimum_abs_pct: float = 2.
     return gaps[-10:]
 
 
-def weekly_bars(bars: list[Bar], count: int = 12) -> list[dict[str, Any]]:
+def group_weekly(bars: list[Bar]) -> list[dict[str, Any]]:
     grouped: dict[date, dict[str, Any]] = {}
     for bar in bars:
         week_ending = bar.date + timedelta(days=4 - bar.date.weekday())
@@ -266,7 +266,122 @@ def weekly_bars(bars: list[Bar], count: int = 12) -> list[dict[str, Any]]:
             item["low"] = min(item["low"], bar.low)
             item["close"] = bar.close
             item["volume"] += bar.volume
-    return [grouped[key] for key in sorted(grouped)][-count:]
+    return [grouped[key] for key in sorted(grouped)]
+
+
+def weekly_bars(bars: list[Bar], count: int = 12) -> list[dict[str, Any]]:
+    return group_weekly(bars)[-count:]
+
+
+def close_location(bar: Bar) -> float | None:
+    """Where the close sits in the day's range: 0 = at the low, 1 = at the high."""
+    return safe_divide(bar.close - bar.low, bar.high - bar.low)
+
+
+def weekly_trend(bars: list[Bar]) -> dict[str, Any] | None:
+    """Weekly 10/20-period EMAs for Kell's weekly-first, 10-week moving average context."""
+    weeks = group_weekly(bars)
+    if len(weeks) < 10:
+        return None
+    closes = [float(week["close"]) for week in weeks]
+    weekly_ema10 = ema(closes, 10)
+    weekly_ema20 = ema(closes, 20) if len(closes) >= 20 else None
+    latest_week_ending = date.fromisoformat(weeks[-1]["week_ending"])
+    return {
+        "weeks_available": len(weeks),
+        "latest_week_ending": weeks[-1]["week_ending"],
+        "latest_week_may_be_incomplete": bars[-1].date < latest_week_ending,
+        "weekly_close": closes[-1],
+        "weekly_ema10": weekly_ema10[-1],
+        "weekly_ema20": None if weekly_ema20 is None else weekly_ema20[-1],
+        "weekly_ema10_change_1w": weekly_ema10[-1] - weekly_ema10[-2],
+        "close_vs_weekly_ema10_pct": percent_from(closes[-1], weekly_ema10[-1]),
+        "close_vs_weekly_ema20_pct": None if weekly_ema20 is None else percent_from(closes[-1], weekly_ema20[-1]),
+    }
+
+
+def ema_cross_events(bars: list[Bar], ema10: list[float], ema20: list[float], lookback: int = 63) -> dict[str, Any]:
+    """Latest first close back above both EMAs (Wedge Pop evidence) and latest close below both (Wedge Drop evidence)."""
+    above_both = [bar.close > ema10[i] and bar.close > ema20[i] for i, bar in enumerate(bars)]
+    below_both = [bar.close < ema10[i] and bar.close < ema20[i] for i, bar in enumerate(bars)]
+    start = max(1, len(bars) - lookback)
+
+    def describe(index: int, prior_condition: list[bool], label: str) -> dict[str, Any]:
+        window = range(max(0, index - 20), index)
+        return {
+            "date": bars[index].date.isoformat(),
+            "close": bars[index].close,
+            "bars_ago": len(bars) - 1 - index,
+            "close_location": close_location(bars[index]),
+            label: sum(1 for j in window if prior_condition[j]),
+        }
+
+    closes_below_ema20 = [bar.close < ema20[i] for i, bar in enumerate(bars)]
+    closes_above_ema20 = [bar.close > ema20[i] for i, bar in enumerate(bars)]
+    latest_reclaim = None
+    latest_breakdown = None
+    for index in range(len(bars) - 1, start - 1, -1):
+        if latest_reclaim is None and above_both[index] and not above_both[index - 1]:
+            latest_reclaim = describe(index, closes_below_ema20, "closes_below_ema20_in_prior_20_bars")
+        if latest_breakdown is None and below_both[index] and not below_both[index - 1]:
+            latest_breakdown = describe(index, closes_above_ema20, "closes_above_ema20_in_prior_20_bars")
+        if latest_reclaim and latest_breakdown:
+            break
+    return {
+        "lookback_bars": len(bars) - start,
+        "currently_above_ema10_and_ema20": above_both[-1],
+        "currently_below_ema10_and_ema20": below_both[-1],
+        "latest_close_back_above_ema10_and_ema20": latest_reclaim,
+        "latest_close_below_ema10_and_ema20": latest_breakdown,
+    }
+
+
+def benchmark_context(benchmark: str, benchmark_bars: list[Bar]) -> dict[str, Any]:
+    """The index's own EMA structure, for Kell's market-cycle and index-correction checks."""
+    closes = [bar.close for bar in benchmark_bars]
+    bench_ema10 = ema(closes, 10)
+    bench_ema20 = ema(closes, 20)
+    bench_sma50 = sma(closes, 50)
+    latest = benchmark_bars[-1]
+    sma50_slope = difference(bench_sma50, 5)
+    return {
+        "symbol": benchmark.upper(),
+        "as_of": latest.date.isoformat(),
+        "close": latest.close,
+        "ema10": bench_ema10[-1],
+        "ema20": bench_ema20[-1],
+        "sma50": bench_sma50[-1],
+        "sma50_slope_5d": sma50_slope,
+        "close_above_ema20": latest.close > bench_ema20[-1],
+        "close_above_sma50": None if bench_sma50[-1] is None else latest.close > bench_sma50[-1],
+        "ema10_above_ema20": bench_ema10[-1] > bench_ema20[-1],
+        "daily_up_cycle": bench_ema10[-1] > bench_ema20[-1] and sma50_slope is not None and sma50_slope > 0,
+        "ema_events": ema_cross_events(benchmark_bars, bench_ema10, bench_ema20),
+    }
+
+
+def relative_strength_since_benchmark_low(
+    symbol_bars: list[Bar], benchmark_bars: list[Bar], lookback: int = 63
+) -> dict[str, Any] | None:
+    """Did the stock advance with the latest index up-leg? Returns are measured from the benchmark's lowest low."""
+    symbol_by_date = {bar.date: bar for bar in symbol_bars}
+    aligned = [(bar, symbol_by_date[bar.date]) for bar in benchmark_bars if bar.date in symbol_by_date][-lookback:]
+    if len(aligned) < 2:
+        return None
+    low_index = min(range(len(aligned)), key=lambda index: aligned[index][0].low)
+    start_benchmark, start_symbol = aligned[low_index]
+    end_benchmark, end_symbol = aligned[-1]
+    symbol_return = end_symbol.close / start_symbol.close - 1.0
+    benchmark_return = end_benchmark.close / start_benchmark.close - 1.0
+    return {
+        "lookback_bars": len(aligned),
+        "benchmark_low_date": start_benchmark.date.isoformat(),
+        "benchmark_low": start_benchmark.low,
+        "bars_since_benchmark_low": len(aligned) - 1 - low_index,
+        "symbol_return_pct": symbol_return * 100.0,
+        "benchmark_return_pct": benchmark_return * 100.0,
+        "excess_return_percentage_points": (symbol_return - benchmark_return) * 100.0,
+    }
 
 
 def serializable_bar(bar: Bar) -> dict[str, Any]:
@@ -319,13 +434,19 @@ def build_report(symbol: str, symbol_bars: list[Bar], benchmark: str, benchmark_
                 "sma200": sma200[index],
                 "atr14": current_atr,
                 "relative_volume": safe_divide(float(bar.volume), current_vol20),
+                "close_location": close_location(bar),
                 "ext10_atr": safe_divide(bar.close - ema10[index], current_atr),
                 "ext20_atr": safe_divide(bar.close - ema20[index], current_atr),
             }
         )
 
+    sma50_slope_5d = difference(sma50, 5)
+    weekly = weekly_trend(symbol_bars)
+    if weekly and weekly["latest_week_may_be_incomplete"]:
+        warnings.append("The latest weekly bar is still in progress; weekly EMA readings are provisional.")
+
     report = {
-        "schema_version": "1.0",
+        "schema_version": "1.1",
         "symbol": symbol.upper(),
         "benchmark": benchmark.upper(),
         "as_of": latest.date.isoformat(),
@@ -337,25 +458,32 @@ def build_report(symbol: str, symbol_bars: list[Bar], benchmark: str, benchmark_
             "sma200": sma200[-1],
             "ema10_slope_5d": difference(ema10, 5),
             "ema20_slope_5d": difference(ema20, 5),
-            "sma50_slope_5d": difference(sma50, 5),
+            "sma50_slope_5d": sma50_slope_5d,
             "sma200_slope_5d": difference(sma200, 5),
             "close_vs_ema10_pct": percent_from(latest.close, latest_ema10),
             "close_vs_ema20_pct": percent_from(latest.close, latest_ema20),
             "close_vs_sma50_pct": percent_from(latest.close, sma50[-1]),
             "close_vs_sma200_pct": percent_from(latest.close, sma200[-1]),
+            "ema10_above_ema20": latest_ema10 > latest_ema20,
+            "daily_up_cycle": latest_ema10 > latest_ema20 and sma50_slope_5d is not None and sma50_slope_5d > 0,
         },
+        "ema_events": ema_cross_events(symbol_bars, ema10, ema20),
+        "weekly_trend": weekly,
         "volatility_and_volume": {
             "atr14": latest_atr,
             "vol20": latest_vol20,
             "relative_volume": safe_divide(float(latest.volume), latest_vol20),
             "breakout_volume_1_3x": None if latest_vol20 is None else latest_vol20 * 1.3,
+            "close_location": close_location(latest),
             "ext10_atr": safe_divide(latest.close - latest_ema10, latest_atr),
             "ext20_atr": safe_divide(latest.close - latest_ema20, latest_atr),
         },
         "relative_strength": {
             "20d": relative_strength(symbol_bars, benchmark_bars, 20),
             "63d": relative_strength(symbol_bars, benchmark_bars, 63),
+            "since_benchmark_low_63d": relative_strength_since_benchmark_low(symbol_bars, benchmark_bars, 63),
         },
+        "benchmark_context": benchmark_context(benchmark, benchmark_bars),
         "ranges": {
             "10d": rolling_range(symbol_bars, 10),
             "20d": rolling_range(symbol_bars, 20),
